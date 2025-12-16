@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LGBTQ+ Pride Flags Collection</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f0f0f0;
+            margin: 0;
+            padding: 0;
+        }
+        header {
+            background: linear-gradient(to right, #ff0018, #ffa52c, #ffff41, #008018, #0000f9, #86007d);
+            padding: 20px;
+            text-align: center;
+            color: white;
+        }
+        header h1 {
+            margin: 0;
+        }
+        nav {
+            margin-top: 10px;
+        }
+        nav a {
+            color: white;
+            margin: 0 15px;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 18px;
+        }
+        nav a:hover {
+            text-decoration: underline;
+        }
+        select#language {
+            padding: 8px;
+            font-size: 16px;
+            margin: 10px auto;
+            display: block;
+        }
+        #search {
+            width: 100%;
+            max-width: 600px;
+            padding: 10px;
+            font-size: 18px;
+            margin: 20px auto;
+            display: block;
+            border: 2px solid #ccc;
+            border-radius: 8px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+            padding: 20px;
+        }
+        .flag-card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            padding: 15px;
+            text-align: center;
+        }
+        .flag-card img {
+            width: 100%;
+            height: auto;
+            border-radius: 8px;
+        }
+        .flag-card h3 {
+            margin: 10px 0 5px;
+            color: #222;
+        }
+        .flag-card p {
+            font-size: 14px;
+            color: #555;
+        }
+        .hidden {
+            display: none;
+        }
+        #homophobes, #discord-section {
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 20px;
+            background: #fff;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        #homophobes h2, #discord-section h2 {
+            color: #d00;
+        }
+        #loading {
+            text-align: center;
+            font-style: italic;
+            color: #666;
+        }
+        footer {
+            text-align: center;
+            padding: 20px;
+            background: #333;
+            color: white;
+        }
+    </style>
+    <script>
+        let debounceTimer;
+        function debounce(func, delay) {
+            return function() {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(func, delay);
+            };
+        }
+
+        function searchFlags() {
+            let input = document.getElementById('search').value.toLowerCase();
+            let cards = document.getElementsByClassName('flag-card');
+            for (let i = 0; i < cards.length; i++) {
+                let title = cards[i].getElementsByTagName('h3')[0].innerText.toLowerCase();
+                let desc = cards[i].getElementsByTagName('p')[0].innerText.toLowerCase();
+                if (title.includes(input) || desc.includes(input)) {
+                    cards[i].classList.remove('hidden');
+                } else {
+                    cards[i].classList.add('hidden');
+                }
+            }
+        }
+
+        async function searchInternet() {
+            let input = document.getElementById('search').value.trim();
+            if (!input) {
+                document.getElementById('web-grid').innerHTML = '';
+                return;
+            }
+            let query = input + " pride flag";
+            document.getElementById('web-grid').innerHTML = '<p id="loading">Loading flags from Wikimedia Commons and Wikipedia...</p>';
+
+            try {
+                let searchUrl = `https://commons.wikimedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srnamespace=6&srlimit=20&format=json&origin=*`;
+                let searchResp = await fetch(searchUrl);
+                let searchData = await searchResp.json();
+                let results = searchData.query.search;
+
+                if (results.length === 0) {
+                    document.getElementById('web-grid').innerHTML = '<p>No additional flags found on Wikimedia Commons.</p>';
+                    return;
+                }
+
+                let titles = results.map(r => r.title).join('|');
+
+                let infoUrl = `https://commons.wikimedia.org/w/api.php?action=query&prop=imageinfo&iiprop=url&iiurlwidth=400&titles=${encodeURIComponent(titles)}&format=json&origin=*`;
+                let infoResp = await fetch(infoUrl);
+                let infoData = await infoResp.json();
+                let pages = infoData.query.pages;
+
+                document.getElementById('web-grid').innerHTML = '';
+                for (let pageId in pages) {
+                    let page = pages[pageId];
+                    if (page.imageinfo && page.imageinfo[0].thumburl) {
+                        let thumb = page.imageinfo[0].thumburl;
+                        let rawTitle = page.title.replace(/^File:/, '').replace(/\.(svg|png|jpg|jpeg|webp)$/i, '');
+                        let cleanTitle = rawTitle.replace(/_/g, ' ').replace(/ pride flag$/i, '').trim();
+
+                        let card = document.createElement('div');
+                        card.className = 'flag-card';
+                        card.innerHTML = `
+                            <img src="\( {thumb}" alt=" \){cleanTitle} Pride Flag">
+                            <h3>${cleanTitle} Pride Flag</h3>
+                            <p>Sourced from Wikimedia Commons (search: "${input}")</p>
+                        `;
+                        document.getElementById('web-grid').appendChild(card);
+                    }
+                }
+            } catch (error) {
+                document.getElementById('web-grid').innerHTML = '<p>Error loading results. Try again later.</p>';
+            }
+        }
+
+        const debouncedSearchInternet = debounce(searchInternet, 500);
+
+        function handleSearch() {
+            searchFlags();
+            debouncedSearchInternet();
+        }
+
+        function showSection(section) {
+            document.getElementById('homophobes').style.display = section === 'homophobes' ? 'block' : 'none';
+            document.getElementById('discord-section').style.display = section === 'discord' ? 'block' : 'none';
+            document.getElementById('main-content').style.display = (section === 'main' || section === 'search') ? 'block' : 'none';
+            document.getElementById('search').style.display = section === 'search' ? 'block' : 'none';
+            document.getElementById('search-controls').style.display = section === 'search' ? 'block' : 'none';
+            if (section === 'search') {
+                handleSearch(); // Trigger initial search if needed
+            } else {
+                document.getElementById('web-grid').innerHTML = '';
+            }
+        }
+    </script>
+</head>
+<body onload="showSection('main')">
+    <header>
+        <h1>LGBTQ+ Pride Flags Collection</h1>
+        <select id="language" onchange="location = this.value;">
+            <option value="?lang=en-us">English (US)</option>
+            <option value="?lang=en-uk">English (UK)</option>
+            <option value="?lang=de">Deutsch</option>
+            <option value="?lang=pl">Polish</option>
+            <option value="?lang=fr">Français</option>
+        </select>
+        <nav>
+            <a href="#" onclick="showSection('homophobes')">For all homophobes</a>
+            <a href="#" onclick="showSection('main')">All pride flags</a>
+            <a href="#" onclick="showSection('search')">Search pride flags</a>
+            <a href="#" onclick="showSection('discord')">Our Discord</a>
+        </nav>
+    </header>
+
+    <div id="homophobes" style="display:none;">
+        <h2>Message for Homophobes</h2>
+        <p>Love is love. Hate has no place here. The LGBTQ+ community stands strong in pride, diversity, and acceptance. Educate yourself, open your heart, and celebrate human rights for everyone. Discrimination and bigotry harm us all.</p>
+        <p><strong>Pride prevails. Equality for all.</strong></p>
+    </div>
+
+    <div id="discord-section" style="display:none;">
+        <h2>Our Discord Community</h2>
+        <p>Join our friendly and inclusive Discord server to connect with others, discuss pride flags, share stories, and celebrate LGBTQ+ diversity!</p>
+        <p><a href="https://discord.gg/MX5GTfCRs" target="_blank" style="font-size:20px; color:#7289da;">Join Discord: https://discord.gg/MX5GTfCRs</a></p>
+    </div>
+
+    <div id="main-content">
+        <div id="search-controls" style="display:none; text-align:center;">
+            <input type="text" id="search" onkeyup="handleSearch()" placeholder="Search pride flags (local + internet)...">
+            <h2 style="margin-top:40px;">Local Pride Flags Collection</h2>
+        </div>
+
+        <div class="grid">
+            <!-- Local flags, including new additions for femboy and transmasculine (transboy) -->
+            <div class="flag-card">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/4/48/Gay_Pride_Flag.svg/1200px-Gay_Pride_Flag.svg.png" alt="Rainbow Pride Flag">
+                <h3>Rainbow Pride Flag</h3>
+                <p>The classic 6-color symbol of LGBTQ+ pride, designed by Gilbert Baker in 1978.</p>
+            </div>
+            <div class="flag-card">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/d/d1/LGBTQ%2B_rainbow_flag_Quasar_%22Progress%22_variant.svg/1200px-LGBTQ%2B_rainbow_flag_Quasar_%22Progress%22_variant.svg.png" alt="Progress Pride Flag">
+                <h3>Progress Pride Flag</h3>
+                <p>By Daniel Quasar (2018); includes trans colors, black/brown for marginalized communities.</p>
+            </div>
+            <div class="flag-card">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Asexual_Pride_Flag.svg/1200px-Asexual_Pride_Flag.svg.png" alt="Asexual Pride Flag">
+                <h3>Asexual Pride Flag</h3>
+                <p>Black for asexuality, gray for gray-ace, white for sexuality, purple for community.</p>
+            </div>
+            <div class="flag-card">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/Bisexual_Pride_Flag.svg/1200px-Bisexual_Pride_Flag.svg.png" alt="Bisexual Pride Flag">
+                <h3>Bisexual Pride Flag</h3>
+                <p>By Michael Page (1998); pink/same-gender, blue/opposite-gender, purple/both.</p>
+            </div>
+            <div class="flag-card">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/b/b0/Transgender_Pride_flag.svg/1200px-Transgender_Pride_flag.svg.png" alt="Transgender Pride Flag">
+                <h3>Transgender Pride Flag</h3>
+                <p>By Monica Helms (1999); blue/pink for traditional genders, white for transitioning/non-binary.</p>
+            </div>
+            <div class="flag-card">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/a/a2/Pansexuality_Pride_Flag.svg/1200px-Pansexuality_Pride_Flag.svg.png" alt="Pansexual Pride Flag">
+                <h3>Pansexual Pride Flag</h3>
+                <p>Attraction regardless of gender; pink/women, yellow/non-binary, blue/men.</p>
+            </div>
+            <div class="flag-card">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/7/75/Nonbinary_flag.svg/1200px-Nonbinary_flag.svg.png" alt="Non-Binary Pride Flag">
+                <h3>Non-Binary Pride Flag</h3>
+                <p>Yellow/outside binary, white/multi-gender, purple/mix, black/agender.</p>
+            </div>
+            <div class="flag-card">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/b/b8/Genderfluid_pride_flag.svg/1200px-Genderfluid_pride_flag.svg.png" alt="Genderfluid Pride Flag">
+                <h3>Genderfluid Pride Flag</h3>
+                <p>Pink/femininity, blue/masculinity, purple/both, black/all genders, white/no gender.</p>
+            </div>
+            <div class="flag-card">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/3/34/Polysexual_pride_flag.svg/1200px-Polysexual_pride_flag.svg.png" alt="Polysexual Pride Flag">
+                <h3>Polysexual Pride Flag</h3>
+                <p>Attraction to multiple genders; pink/women, green/non-binary, blue/men.</p>
+            </div>
+            <div class="flag-card">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/a/ad/Aromantic_Pride_Flag.svg/1200px-Aromantic_Pride_Flag.svg.png" alt="Aromantic Pride Flag">
+                <h3>Aromantic Pride Flag</h3>
+                <p>Green/aromantic spectrum, white/gray/black for experiences.</p>
+            </div>
+            <div class="flag-card">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/Agender_pride_flag.svg/1200px-Agender_pride_flag.svg.png" alt="Agender Pride Flag">
+                <h3>Agender Pride Flag</h3>
+                <p>Black/gray/no gender, green/agender, white/neutrality.</p>
+            </div>
+            <div class="flag-card">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/Demisexual_Pride_Flag.svg/1200px-Demisexual_Pride_Flag.svg.png" alt="Demisexual Pride Flag">
+                <h3>Demisexual Pride Flag</h3>
+                <p>Attraction only after emotional bond; shares elements with asexual flag.</p>
+            </div>
+            <div class="flag-card">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/3/35/Lesbian_Pride_Flag_2019.svg/1200px-Lesbian_Pride_Flag_2019.svg.png" alt="Lesbian Pride Flag">
+                <h3>Lesbian Pride Flag (Sunset)</h3>
+                <p>Orange-pink tones representing lesbian diversity and community.</p>
+            </div>
+            <div class="flag-card">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/4/4c/Intersex_Pride_Flag.svg/1200px-Intersex_Pride_Flag.svg.png" alt="Intersex Pride Flag">
+                <h3>Intersex Pride Flag</h3>
+                <p>Yellow/purple circle by Morgan Carpenter; represents wholeness.</p>
+            </div>
+            <div class="flag-card">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/Transmasculine_Pride_Flag.svg/1200px-Transmasculine_Pride_Flag.svg.png" alt="Transmasculine Pride Flag">
+                <h3>Transmasculine (Transboy) Pride Flag</h3>
+                <p>Shades of blue representing masculinity and transition for trans men and masculine non-binary people.</p>
+            </div>
+            <div class="flag-card">
+                <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/7/7d/Femboy_Pride_Flag.svg/1200px-Femboy_Pride_Flag.svg.png" alt="Femboy Pride Flag">
+                <h3>Femboy Pride Flag</h3>
+                <p>Unofficial flag for feminine-presenting males; pink for femininity, blue for masculinity, white for non-binary/trans.</p>
+            </div>
+        </div>
+
+        <div id="search-controls" style="display:none;">
+            <h2 style="text-align:center; margin-top:40px;">Additional Flags from the Internet</h2>
+            <div class="grid" id="web-grid"></div>
+        </div>
+    </div>
+
+    <footer>
+        <p>&copy; 2025 LGBTQ+ Pride Flags Collection | Love & Equality for All</p>
+        <p>More resources: <a href="https://www.hrc.org/resources/lgbtq-pride-flags" target="_blank" style="color:white;">HRC Guide</a> | 
+        <a href="https://www.prideflags.org/" target="_blank" style="color:white;">PrideFlags.org</a> | 
+        <a href="https://commons.wikimedia.org/wiki/Category:LGBT_pride_flags" target="_blank" style="color:white;">Wikimedia Commons</a></p>
+    </footer>
+</body>
+</html>
